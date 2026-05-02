@@ -29,9 +29,9 @@ class DisplayWindow:
 
         self.preloaded = self.preload_images(window_size)
         self.preloaded_fonts, self.preloaded_BPM_font, self.preloaded_team_font, self.preloaded_title_font = self.preload_fonts()
-
-        self._display_background('background')
+        
         self.current_process = 0
+        self._display_background('background')
         
     def _scale(self, value, axis='x'):
         """应用缩放系数
@@ -60,6 +60,39 @@ class DisplayWindow:
     def _scale_size(self, width, height):
         """缩放大小"""
         return self._scale(width, 'x'), self._scale(height, 'y')
+
+    def _resolve_player_photo_path(self, player_name, photo_folder=None):
+        """优先从指定文件夹查找选手照片，找不到则回退到默认资源"""
+        default_photo = Utils().resource_path("assets/picture/player_photos/str.jpg")
+        candidate_directories = []
+
+        if photo_folder:
+            candidate_directories.append(photo_folder)
+
+        candidate_directories.append(Utils().resource_path("assets/picture/player_photos"))
+
+        normalized_name = str(player_name).strip()
+        if not normalized_name:
+            return default_photo
+
+        candidate_extensions = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
+
+        for directory in candidate_directories:
+            if not directory or not os.path.isdir(directory):
+                continue
+
+            for extension in candidate_extensions:
+                candidate_path = os.path.join(directory, normalized_name + extension)
+                if os.path.exists(candidate_path):
+                    return candidate_path
+
+            for root, _, files in os.walk(directory):
+                for filename in files:
+                    stem, extension = os.path.splitext(filename)
+                    if stem.lower() == normalized_name.lower() and extension.lower() in candidate_extensions:
+                        return os.path.join(root, filename)
+
+        return default_photo if os.path.exists(default_photo) else None
     
     def preload_images(self, window_size=None):
         """预加载必要的图片资源"""
@@ -72,6 +105,15 @@ class DisplayWindow:
         background_path = Utils().resource_path("assets/picture/lv_bg.png")
         if os.path.exists(background_path):
             preloaded['lv_background'] = self._load_image(background_path, width, height)
+        background_path = Utils().resource_path("assets/picture/result_bg1.png")
+        if os.path.exists(background_path):
+            preloaded['result_background1'] = self._load_image(background_path, width, height)
+        background_path = Utils().resource_path("assets/picture/result_bg2.png")
+        if os.path.exists(background_path):
+            preloaded['result_background2'] = self._load_image(background_path, width, height)
+        background_path = Utils().resource_path("assets/picture/result_bg3.png")
+        if os.path.exists(background_path):
+            preloaded['result_background3'] = self._load_image(background_path, width, height)
         preloaded[Utils().resource_path("assets/picture/frame.png")] = Image.open(Utils().resource_path("assets/picture/frame.png")).convert('RGBA')
         preloaded[Utils().resource_path("assets/picture/levels.dds")] = Image.open(Utils().resource_path("assets/picture/levels.dds")).convert('RGBA')
         preloaded[Utils().resource_path("assets/picture/result_texture.dds")] = Image.open(Utils().resource_path("assets/picture/result_texture.dds")).convert('RGBA')
@@ -910,6 +952,14 @@ class DisplayWindow:
 
         if data:
             image_time = 1.4
+            photo_folder = data.get('photo_folder') or getattr(self.controller, 'photo_folder', None)
+
+            #选手照片
+            player_photo1_path = self._resolve_player_photo_path(data['player1'], photo_folder)
+            player_photo2_path = self._resolve_player_photo_path(data['player2'], photo_folder)
+            player_photo_width = self._scale(450, 'x')
+            player_photo_height = self._scale(600, 'y')
+            player_photo_time = image_time
 
             #边框图片大小
             frame_width = self._scale(424, 'x')
@@ -986,23 +1036,15 @@ class DisplayWindow:
             kop_frame_width = self._scale(316 * kop_frame_time, 'x')
             kop_frame_height = self._scale(71 * kop_frame_time, 'y')
 
-            team_frame_path = Utils().resource_path("assets/picture/team_icon_frame.dds")
-            team_frame_time = 2.1
-            team_frame_width = self._scale(434 * team_frame_time, 'x')
-            team_frame_height = self._scale(47 * team_frame_time, 'y')
-            team_font_path = Utils().resource_path("assets/fonts/SourceHanSansSC-Bold-2.otf")
-            team_font_size = self._scale_font_size(42)
-
             title_frame_time = 1.5
             title_frame_path = Utils().resource_path("assets/picture/title_staff_frame.dds")
-            title_frame_width = self._scale(593 * title_frame_time * 0.9, 'x')
+            title_frame_width = self._scale(350 * title_frame_time * 0.9, 'x')
             title_frame_height = self._scale(61 * title_frame_time, 'y')
             title_font_path = Utils().resource_path("assets/fonts/SourceHanSansSC-Medium-2.otf")
             title_font_size = self._scale_font_size(46)
 
-            kop_font_path = Utils().resource_path("assets/fonts/AnJingChenXingShuFanTi-2.ttf")
-            kop_font_size = self._scale_font_size(88)
-            process_text = data['process']
+            kop_font_path = Utils().resource_path("assets/fonts/SourceHanSansSC-Bold-2.otf")
+            kop_font_size = self._scale_font_size(66)
 
             #比赛进程
             tk_new_overlay0 = self.overlay_image(
@@ -1010,10 +1052,10 @@ class DisplayWindow:
                 img_overlay_list=[],
                 text_overlay_list=[
                     {
-                        'text': process_text,
+                        'text': f"{data['player']}P选曲",
                         'position': (
                             kop_frame_width // 2,
-                            kop_frame_height // 2
+                            kop_frame_height // 2 - self._scale(8, 'y')
                         ),
                         'font_size': kop_font_size,
                         'font_path': kop_font_path,
@@ -1026,11 +1068,42 @@ class DisplayWindow:
             if tk_new_overlay0:
                 self.canvas.create_image(
                     canvas_width // 2,
-                    self._scale(110, 'y'),  # 位置
+                    self._scale(140, 'y'),  # 位置
                     image=tk_new_overlay0,
                     anchor=tk.CENTER
                 )
                 self.image_references.append(tk_new_overlay0)
+
+            # 左侧选手照片
+            tk_new_overlay3 = self._load_image(player_photo1_path, player_photo_width, player_photo_height)
+            if tk_new_overlay3:
+                self.canvas.create_image(
+                    canvas_width // 2 - self._scale(580, 'x'),
+                    canvas_height // 2 + self._scale(100, 'y'),  # 位置
+                    image=tk_new_overlay3,
+                    anchor=tk.CENTER
+                )
+                self.image_references.append(tk_new_overlay3)
+
+            # 右侧选手照片
+            tk_new_overlay4 = self._load_image(player_photo2_path, player_photo_width, player_photo_height)
+            if tk_new_overlay4:
+                self.canvas.create_image(
+                    canvas_width // 2 + self._scale(580, 'x'),
+                    canvas_height // 2 + self._scale(100, 'y'),  # 位置
+                    image=tk_new_overlay4,
+                    anchor=tk.CENTER
+                )
+                self.image_references.append(tk_new_overlay4)
+
+            if tk_new_overlay4:
+                self.canvas.create_image(
+                    canvas_width // 2 + self._scale(580, 'x'),
+                    canvas_height // 2 + self._scale(100, 'y'),  # 位置
+                    image=tk_new_overlay4,
+                    anchor=tk.CENTER
+                )
+                self.image_references.append(tk_new_overlay4)
 
             # 队名与选手名
             """
@@ -1067,7 +1140,7 @@ class DisplayWindow:
                 img_overlay_list=[],
                 text_overlay_list=[
                     {
-                        'text': data['team1'] + ' - ' + data['player1'],
+                        'text': data['player1'],
                         'position': (
                             title_frame_width // 2,
                             title_frame_height // 2 - self._scale(5, 'y'),
@@ -1081,8 +1154,8 @@ class DisplayWindow:
             )
             if tk_new_overlay1:
                 self.canvas.create_image(
-                    canvas_width // 2 - self._scale(400, 'x'),
-                    self._scale(225, 'y'),  # 位置
+                    canvas_width // 2 - self._scale(580, 'x'),
+                    self._scale(230, 'y'),  # 位置
                     image=tk_new_overlay1,
                     anchor=tk.CENTER
                 )
@@ -1093,7 +1166,7 @@ class DisplayWindow:
                 img_overlay_list=[],
                 text_overlay_list=[
                     {
-                        'text': data['team2'] + ' - ' + data['player2'],
+                        'text': data['player2'],
                         'position': (
                             title_frame_width // 2,
                             title_frame_height // 2 - self._scale(5, 'y'),
@@ -1107,16 +1180,19 @@ class DisplayWindow:
             )
             if tk_new_overlay2:
                 self.canvas.create_image(
-                    canvas_width // 2 + self._scale(400, 'x'),
-                    self._scale(225, 'y'),  # 位置
+                    canvas_width // 2 + self._scale(580, 'x'),
+                    self._scale(230, 'y'),  # 位置
                     image=tk_new_overlay2,
                     anchor=tk.CENTER
                 )
                 self.image_references.append(tk_new_overlay2)
             
-            # 左侧曲目
+            # 曲目
             random_music1 = random.choice(list(Utils().music_list.values()))
-            music1_id = data['music1'].split()[0]
+            if data['player'] == 1:
+                music1_id = data['music1'].split()[0]
+            else:
+                music1_id = data['music2'].split()[0]
             music1 = Utils().music_list.get(music1_id, random_music1) # 如果找不到对应曲目，就用随机曲
             music1_name, title_font_size = self.get_adaptive_font_size(music1['Name'], font_path, text_max_width, 56, initial_size=40, min_size=30)
             composer1_name, composer_font_size = self.get_adaptive_font_size(music1['Composer'], font_path, text_max_width, 44, initial_size=20, min_size=15)
@@ -1254,159 +1330,12 @@ class DisplayWindow:
             )
             if tk_left_picture:
                 self.canvas.create_image(
-                    canvas_width // 2 - self._scale(400, 'x'),
-                    canvas_height // 2 + self._scale(120, 'y'),
+                    canvas_width // 2,
+                    canvas_height // 2 + self._scale(100, 'y'),
                     image=tk_left_picture,
                     anchor=tk.CENTER
                 )
                 self.image_references.append(tk_left_picture)
-
-            # 右侧曲目
-            random_music1 = random.choice(list(Utils().music_list.values()))
-            music2_id = data['music2'].split()[0]
-            music2 = Utils().music_list.get(music2_id, random_music1) # 如果找不到对应曲目，就用随机曲
-            music2_name, title_font_size = self.get_adaptive_font_size(music2['Name'], font_path, text_max_width, 56, initial_size=40, min_size=30)
-            composer2_name, composer_font_size = self.get_adaptive_font_size(music2['Composer'], font_path, text_max_width, 44, initial_size=20, min_size=15)
-            nd2_name, nd_font_size = self.get_adaptive_font_size(music2['ND'], font_path, nd_max_width, 24, initial_size=_nd_font_size, min_size=_nd_font_size)
-            jacket2_path = music2['Jacket']
-
-            crop_region = (level_left, level_top, level_right, level_bottom)
-            img_overlay_list1=[
-                {
-                    'path': jacket2_path,
-                    'position': (
-                        int(frame_width*frame_time) // 2,
-                        int(frame_height*frame_time) // 2 - jacket_dy_position
-                    ),
-                    'size': (int(jacket_width*jacket_time), int(jacket_height*jacket_time)),
-                    'alpha': 1.0,
-                    'crop': None
-                },
-                {
-                    'path': level_image_path,
-                    'position': (
-                        int(frame_width*frame_time) // 2 - level_dx_position,
-                        int(frame_height*frame_time) // 2 + level_dy_position
-                    ),
-                    'size': (int(level_width*level_time), int(level_height*level_time)),
-                    'alpha': 1.0,
-                    'crop': crop_region
-                },
-                {
-                    'path': level_image_path,
-                    'position': (
-                        int(frame_width*frame_time) // 2 + nd_dx_position,
-                        int(frame_height*frame_time) // 2 + nd_dy_position
-                    ),
-                    'size': (int(nd_width*level_time), int(nd_height*level_time)),
-                    'alpha': 1.0,
-                    'crop': (nd_left, nd_top, nd_right, nd_bottom)
-                }
-            ]
-
-            # 右侧曲目等级
-            level2 = music2['Const']
-            if level2 < 10:
-                pass # 应该不会打小于10级的歌吧，我是懒狗不做了
-            elif level2 <100:
-                number1 = int(level2) // 10
-                number2 = int(level2) % 10
-                decimal = level2 - int(level2)
-                crop_region = (level_number_left[number1], level_number_top, level_number_right[number1], level_number_bottom)
-                level_number_width = self._scale(level_number_right[number1] - level_number_left[number1], 'x')
-                img_overlay_list1.append(
-                    {
-                        'path': level_number_path,
-                        'position': (
-                            int(frame_width * frame_time) // 2 - level_dx_position + self._scale(- 2 - 20, 'x'),
-                            int(frame_height * frame_time) // 2 + level_number_dy_position
-                        ),
-                        'size': (int(level_number_width*level_time), int(level_number_height*level_number_time)),
-                        'alpha': 1.0,
-                        'crop': crop_region
-                    }
-                )
-                crop_region = (level_number_left[number2], level_number_top, level_number_right[number2], level_number_bottom)
-                level_number_width = self._scale(level_number_right[number2] - level_number_left[number2], 'x')
-                img_overlay_list1.append(
-                    {
-                        'path': level_number_path,
-                        'position': (
-                            int(frame_width * frame_time) // 2 - level_dx_position + self._scale(- 2 + 20, 'x'),
-                            int(frame_height * frame_time) // 2 + level_number_dy_position
-                        ),
-                        'size': (int(level_number_width*level_number_time), int(level_number_height*level_number_time)),
-                        'alpha': 1.0,
-                        'crop': crop_region
-                    }
-                )
-                if decimal >= 0.5:
-                    crop_region = (level_plus_left, level_plus_top, level_plus_right, level_plus_bottom)
-                    img_overlay_list1.append(
-                        {
-                            'path': level_number_path,
-                            'position': (
-                                int(frame_width * frame_time) // 2 - level_dx_position + self._scale(40, 'x'),
-                                int(frame_height * frame_time) // 2 + level_number_dy_position + self._scale(-30, 'y')
-                            ),
-                            'size': (int(level_plus_width*level_number_time), int(level_plus_height*level_number_time)),
-                            'alpha': 1.0,
-                            'crop': crop_region
-                        }
-                    )
-            else:
-                pass
-            
-            tk_right_picture = self.overlay_image(
-                base_image_path=frame_path,
-                img_overlay_list=img_overlay_list1,
-                text_overlay_list=[
-                    {
-                        'text': music2_name,
-                        'position': (
-                            int(frame_width*frame_time) // 2,
-                            int(frame_height*frame_time) // 2 + title_dy_position
-                        ),
-                        'font_size': title_font_size,
-                    },
-                    {
-                        'text': composer2_name,
-                        'position': (
-                            int(frame_width*frame_time) // 2,
-                            int(frame_height*frame_time) // 2 + composer_dy_position
-                        ),
-                        'font_size': composer_font_size,
-                    },
-                    {
-                        'text': str(round(float(music2['BPM']))),
-                        'position': (
-                            int(frame_width*frame_time) // 2 + BPM_dx_position,
-                            int(frame_height*frame_time) // 2 + BPM_dy_position
-                        ),
-                        'font_size': BPM_font_size,
-                        'font_path': BPM_font_path
-                    },
-                    {
-                        'text': nd2_name,
-                        'position': (
-                            int(frame_width*frame_time) // 2 + nd_name_dx_position,
-                            int(frame_height*frame_time) // 2 + nd_dy_position
-                        ),
-                        'font_size': nd_font_size,
-                        'font_path': font_path,
-                        'anchor': 'lm'
-                    }
-                ],
-                target_size=(int(frame_width*frame_time), int(frame_height*frame_time))
-            )
-            if tk_right_picture:
-                self.canvas.create_image(
-                    canvas_width // 2 + self._scale(400, 'x'),
-                    canvas_height // 2 + self._scale(120, 'y'),
-                    image=tk_right_picture,
-                    anchor=tk.CENTER
-                )
-                self.image_references.append(tk_right_picture)
 
         # 如果有数据，显示图片
         if data and False: # 这些都被重构了，我操你妈
@@ -1709,104 +1638,36 @@ class DisplayWindow:
         canvas_height = int(self.canvas.winfo_height())
         
         # 显示背景
-        self._display_background('lv_background')
+        if data['match_format'] == '比总分':
+            self._display_background('result_background1')
+        elif data['match_format'] == '比积分' and data['music_number'] == '2':
+            self._display_background('result_background2')
+        elif data['match_format'] == '比积分' and data['music_number'] == '3':
+            self._display_background('result_background3')
+        else:
+            self._display_background('result_background1')
 
         image_time = 1.3
+        photo_folder = data.get('photo_folder') or getattr(self.controller, 'photo_folder', None)
 
-        result_frame_time = image_time
-        result_frame_path = Utils().resource_path("assets/picture/result_frame.png")
-        result_frame_width = self._scale(632, 'x')
-        result_frame_height = self._scale(92, 'y')
+        #选手照片
+        player_photo1_path = self._resolve_player_photo_path(data['player1'], photo_folder)
+        player_photo2_path = self._resolve_player_photo_path(data['player2'], photo_folder)
 
-        result_num_path = Utils().resource_path("assets/picture/result_num.dds")
-        result_num_top = 2
-        result_num_bottom = 93
-        result_num_left = [
-            12, 112, 197, 293, 386, 480, 574, 668, 763, 857
-        ]
-        result_num_right = [
-            82, 171, 270, 365, 459, 554, 646, 741, 834, 929
-        ]
-        result_total_time = 1.3
-        result_single_time = 0.8
-        result_num_height = self._scale(result_num_bottom - result_num_top, 'y')
-        result_num_width = [
-            self._scale(result_num_right[i] - result_num_left[i], 'x') for i in range(10)
-        ]
-        
-        result_comma_path = Utils().resource_path("assets/picture/result_num.dds")
-        result_comma_top = 44
-        result_comma_bottom = 93
-        result_comma_left = 951
-        result_comma_right = 997
-        result_comma_height = self._scale(result_comma_bottom - result_comma_top, 'y')
-        result_comma_width = self._scale(result_comma_right - result_comma_left, 'x')
+        player_photo_width = self._scale(450, 'x')
+        player_photo_height = self._scale(600, 'y')
+        player_photo_time = image_time
 
         font_path = Utils().resource_path("assets/fonts/SEGA_MARUGOTHICDB.ttf")
         text_max_width = self._scale(580, 'x')
         text_font_size = 23
 
-        jacket_width = self._scale(83 * image_time, 'x')
-        jacket_height = self._scale(83 * image_time, 'y')
-
-        level_frame_path = Utils().resource_path("assets/picture/result_texture.dds")
-        level_frame_top = 41
-        level_frame_left = 4
-        level_frame_right = 70
-        level_frame_bottom = 102
-        level_frame_width = self._scale((level_frame_right - level_frame_left) * image_time, 'x')
-        level_frame_height = self._scale((level_frame_bottom - level_frame_top) * image_time, 'y')
-
-        level_number_path = Utils().resource_path("assets/picture/levels.dds")
-        level_number_top = 142
-        level_number_bottom = 177
-        level_number_left = [
-            12, 54, 92, 132, 171, 212, 252, 293, 331, 371
-        ]
-        level_number_right = [
-            36, 69, 117, 157, 197, 237, 276, 316, 356, 540
-        ]
-        level_plus_top = 140
-        level_plus_bottom = 154
-        level_plus_left = 411
-        level_plus_right = 424
-        level_plus_width = self._scale(level_plus_right - level_plus_left, 'x')
-        level_plus_height = self._scale(level_plus_bottom - level_plus_top, 'y')
-        level_number_height = self._scale(level_number_bottom - level_number_top, 'y')
-        level_number_time = 1.0
-
-        track_path = Utils().resource_path("assets/picture/result_texture.dds")
-        track_top = 5
-        track_bottom = 75
-        track_left = [
-            75, 144, 213, 284
-        ]
-        track_right = [
-            138, 207, 276, 349
-        ]
-        track_width = [
-            self._scale((track_right[i] - track_left[i]) * image_time, 'x') for i in range(4)
-        ]
-        track_height = self._scale((track_bottom - track_top) * image_time, 'y')
-
-        total_score_path = Utils().resource_path("assets/picture/result_texture.dds")
-        total_score_top = 82
-        total_score_bottom = 116
-        total_score_left = 73
-        total_score_right = 346
-        total_score_width = self._scale((total_score_right - total_score_left) * image_time, 'x')
-        total_score_height = self._scale((total_score_bottom - total_score_top) * image_time, 'y')
-
-        team_frame_time = 1.27
-        team_frame_path = Utils().resource_path("assets/picture/team_frame.dds")
-        team_frame_width = self._scale(704 * team_frame_time, 'x')
-        team_frame_height = self._scale(74 * team_frame_time, 'y')
-        team_font_path = Utils().resource_path("assets/fonts/SourceHanSansSC-Bold-2.otf")
-        team_font_size = self._scale_font_size(42)
+        jacket_width = self._scale(110 * image_time, 'x')
+        jacket_height = self._scale(110 * image_time, 'y')
 
         title_frame_time = 1.5
         title_frame_path = Utils().resource_path("assets/picture/title_frame.dds")
-        title_frame_width = self._scale(582 * title_frame_time, 'x')
+        title_frame_width = self._scale(320 * title_frame_time, 'x')
         title_frame_height = self._scale(51 * title_frame_time, 'y')
         title_font_path = Utils().resource_path("assets/fonts/SourceHanSansSC-Medium-2.otf")
         title_font_size = self._scale_font_size(46)
@@ -1817,7 +1678,7 @@ class DisplayWindow:
         rank_width = self._scale(170 * rank_time, 'x')
         rank_height = self._scale(156 * rank_time, 'y')
 
-         # 获取曲目信息
+        # 获取曲目信息
         random_music1 = random.choice(list(Utils().music_list.values()))
         music1_id = data['track1_music'].split()[0]
         music1 = Utils().music_list.get(music1_id, random_music1) # 如果找不到对应曲目，就用随机曲
@@ -1839,13 +1700,6 @@ class DisplayWindow:
         music3_const = music3['Const']
         jacket3_path = music3['Jacket']
 
-        random_music4 = random.choice(list(Utils().music_list.values()))
-        music4_id = data['track4_music'].split()[0]
-        music4 = Utils().music_list.get(music4_id, random_music4) # 如果找不到对应曲目，就用随机曲
-        music4_name, title_font_size0 = self.get_adaptive_font_size(music4['Name'], font_path, text_max_width, 56, initial_size=text_font_size, min_size=text_font_size)
-        music4_const = music4['Const']
-        jacket4_path = music4['Jacket']
-
         kop_frame_path = Utils().resource_path("assets/picture/kop_frame.dds")
         kop_frame_time = 1.8
         kop_frame_width = self._scale(316 * kop_frame_time, 'x')
@@ -1853,16 +1707,95 @@ class DisplayWindow:
 
         kop_font_path = Utils().resource_path("assets/fonts/AnJingChenXingShuFanTi-2.ttf")
         kop_font_size = self._scale_font_size(96)
-        process_text = data['process']
 
-        if data['music_number'] == '2':
-            #比赛进程
+        small_number_font_size = self._scale_font_size(52)
+        medium_number_font_size = self._scale_font_size(60)
+        large_number_font_size = self._scale_font_size(68)
+
+        # 左侧选手照片
+        tk_new_overlay3 = self._load_image(player_photo1_path, player_photo_width, player_photo_height)
+        if tk_new_overlay3:
+            self.canvas.create_image(
+                canvas_width // 2 - self._scale(700, 'x'),
+                canvas_height // 2 + self._scale(100, 'y'),  # 位置
+                image=tk_new_overlay3,
+                anchor=tk.CENTER
+            )
+            self.image_references.append(tk_new_overlay3)
+
+        # 右侧选手照片
+        tk_new_overlay4 = self._load_image(player_photo2_path, player_photo_width, player_photo_height)
+        if tk_new_overlay4:
+            self.canvas.create_image(
+                canvas_width // 2 + self._scale(700, 'x'),
+                canvas_height // 2 + self._scale(100, 'y'),  # 位置
+                image=tk_new_overlay4,
+                anchor=tk.CENTER
+            )
+            self.image_references.append(tk_new_overlay4)
+
+        # 左侧选手名
+        tk_new_overlay1 = self.overlay_image(
+            base_image_path=title_frame_path,
+            img_overlay_list=[],
+            text_overlay_list=[
+                {
+                    'text': data['player1'],
+                    'position': (
+                        title_frame_width // 2,
+                        title_frame_height // 2 - self._scale(5, 'y'),
+                    ),
+                    'font_size': title_font_size,
+                    'font_path': title_font_path,
+                    'anchor': 'mm'
+                }
+            ],
+            target_size=(title_frame_width, title_frame_height)
+        )
+        if tk_new_overlay1:
+            self.canvas.create_image(
+                canvas_width // 2 - self._scale(700, 'x'),
+                self._scale(230, 'y'),  # 位置
+                image=tk_new_overlay1,
+                anchor=tk.CENTER
+            )
+            self.image_references.append(tk_new_overlay1)
+
+        # 右侧选手名
+        tk_new_overlay2 = self.overlay_image(
+            base_image_path=title_frame_path,
+            img_overlay_list=[],
+            text_overlay_list=[
+                {
+                    'text': data['player2'],
+                    'position': (
+                        title_frame_width // 2,
+                        title_frame_height // 2 - self._scale(5, 'y'),
+                    ),
+                    'font_size': title_font_size,
+                    'font_path': title_font_path,
+                    'anchor': 'mm'
+                }
+            ],
+            target_size=(title_frame_width, title_frame_height)
+        )
+        if tk_new_overlay2:
+            self.canvas.create_image(
+                canvas_width // 2 + self._scale(700, 'x'),
+                self._scale(230, 'y'),  # 位置
+                image=tk_new_overlay2,
+                anchor=tk.CENTER
+            )
+            self.image_references.append(tk_new_overlay2)
+
+        if data['match_format'] == '比总分' or (data['match_format'] == '比积分' and data['music_number'] == '3'):
+            # 比赛结果标
             tk_new_overlay0 = self.overlay_image(
                 base_image_path=kop_frame_path,
                 img_overlay_list=[],
                 text_overlay_list=[
                     {
-                        'text': process_text,
+                        'text': "比赛结果",
                         'position': (
                             kop_frame_width // 2,
                             kop_frame_height // 2
@@ -1878,426 +1811,209 @@ class DisplayWindow:
             if tk_new_overlay0:
                 self.canvas.create_image(
                     canvas_width // 2,
-                    self._scale(160, 'y'),  # 位置
+                    self._scale(105, 'y'),  # 位置
                     image=tk_new_overlay0,
                     anchor=tk.CENTER
                 )
                 self.image_references.append(tk_new_overlay0)
 
-            # 大框大小
-            new_width = self._scale(890, 'x')  # 指定大小
-            new_height = self._scale(670, 'y')
-            gray_overlay = Image.new('RGBA', (new_width - self._scale(20, 'x'), self._scale(282, 'y')), (30, 44, 60, 255))  # 靛青色长方形
-            
-            # 分数
-            try:
-                track1_score1 = max(0, min(1010000, int(data['track1_1p_score'])))
-            except (ValueError, TypeError):
-                track1_score1 = 0
-            try:
-                track2_score1 = max(0, min(1010000, int(data['track2_1p_score'])))
-            except (ValueError, TypeError):
-                track2_score1 = 0
-            total_score1 = track1_score1 + track2_score1
-
-            try:
-                track1_score2 = max(0, min(1010000, int(data['track1_2p_score'])))
-            except (ValueError, TypeError):
-                track1_score2 = 0
-            try:
-                track2_score2 = max(0, min(1010000, int(data['track2_2p_score'])))
-            except (ValueError, TypeError):
-                track2_score2 = 0
-            total_score2 = track1_score2 + track2_score2
-
-            # 左侧框
-            if total_score1 >= total_score2:
-                rank_path = rank1_path
-            else:
-                rank_path = rank2_path
-            overlay_list1 = [
-                {'image': gray_overlay, 'position': (new_width//2, new_height//2 + self._scale(185, 'y')), 'anchor': 'center'},
-                {
-                    'path': team_frame_path, # 队伍框
-                    'size': (team_frame_width, team_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(28, 'y')
-                    )
-                },
-                {
-                    'path': title_frame_path, # 昵称框
-                    'size': (title_frame_width, title_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(136, 'y')
-                    )
-                },
-                {
-                    'path': total_score_path, # 总成绩图标
-                    'size': (total_score_width, total_score_height),
-                    'position': (
-                        self._scale(215, 'x'),
-                        self._scale(207, 'y')
-                    ),
-                    'crop': (total_score_left, total_score_top, total_score_right, total_score_bottom)
-                },
-                {
-                    'path': rank_path, # 排名
-                    'size': (rank_width, rank_height),
-                    'position': (
-                        self._scale(900, 'x'),
-                        self._scale(173, 'y')
-                    )
-                }
-            ]
-            position_x = new_width - self._scale(40, 'x')
-            for index in range(len(str(total_score1))):
-                digit = int(str(total_score1)[-index-1])
-                if index % 3 == 0 and index != 0:
-                    position_x -= self._scale(75, 'x')
-                    overlay_list1.append(
-                        {
-                            'path': result_comma_path,
-                            'position': (
-                                position_x,
-                                self._scale(300 + 38, 'y')
-                            ),
-                            'size': (int(result_comma_width * result_total_time), int(result_comma_height * result_total_time)),
-                            'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                        }
-                    )
-                    position_x -= self._scale(65, 'x')
-                else:
-                    position_x -= self._scale(90, 'x')
-                overlay_list1.append(
-                    {
-                        'path': result_num_path,
-                        'position': (
-                            position_x,
-                            self._scale(300, 'y')
-                        ),
-                        'size': (int(result_num_width[digit] * result_total_time), int(result_num_height * result_total_time)),
-                        'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                    }
-                )
-            tk_new_overlay1 = self.overlay_image(
-                base_image_path=None,
-                img_overlay_list=overlay_list1,
-                text_overlay_list=[
-                    {
-                        'text': data['team1'], # 队名
-                        'position': (
-                            self._scale(200, 'x'),
-                            self._scale(45, 'y')
-                        ),
-                        'font_size': team_font_size,
-                        'font_path': team_font_path,
-                        'anchor': 'lm',
-                        'color': (255, 255, 255)
-                    },
-                    {
-                        'text': data['player1'], # 选手名
-                        'position': (
-                            new_width // 2,
-                            self._scale(133, 'y')
-                        ),
-                        'font_size': title_font_size,
-                        'font_path': title_font_path,
-                        'anchor': 'mm'
-                    }
-                ],
-                target_size=(new_width, new_height),
-                base_color=(254, 254, 228, 255)  # 淡黄色
-            )
-            if tk_new_overlay1:
+            # Track 1 曲绘
+            tk_jacket1 = self._load_image(jacket1_path, jacket_width, jacket_height)
+            if tk_jacket1:
                 self.canvas.create_image(
-                    canvas_width // 2 - self._scale(460, 'x'),
-                    canvas_height // 2 + self._scale(100 - 10, 'y'),  # 位置
-                    image=tk_new_overlay1,
+                    canvas_width // 2,
+                    self._scale(298, 'y'),
+                    image=tk_jacket1,
                     anchor=tk.CENTER
                 )
-                self.image_references.append(tk_new_overlay1)
+                self.image_references.append(tk_jacket1)
 
-            # 右侧框
-            if total_score2 >= total_score1:
-                rank_path = rank1_path
-            else:
-                rank_path = rank2_path
-            overlay_list2 = [
-                {'image': gray_overlay, 'position': (new_width//2, new_height//2 + self._scale(185, 'y')), 'anchor': 'center'},
-                {
-                    'path': team_frame_path, # 队伍框
-                    'size': (team_frame_width, team_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(28, 'y')
-                    )
-                },
-                {
-                    'path': title_frame_path, # 昵称框
-                    'size': (title_frame_width, title_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(136, 'y')
-                    )
-                },
-                {
-                    'path': total_score_path, # 总成绩图标
-                    'size': (total_score_width, total_score_height),
-                    'position': (
-                        self._scale(215, 'x'),
-                        self._scale(207, 'y')
-                    ),
-                    'crop': (total_score_left, total_score_top, total_score_right, total_score_bottom)
-                },
-                {
-                    'path': rank_path, # 排名
-                    'size': (rank_width, rank_height),
-                    'position': (
-                        self._scale(900, 'x'),
-                        self._scale(173, 'y')
-                    )
-                }
-            ]
-            position_x = new_width - self._scale(40, 'x')
-            for index in range(len(str(total_score2))):
-                digit = int(str(total_score2)[-index-1])
-                if index % 3 == 0 and index != 0:
-                    position_x -= self._scale(75, 'x')
-                    overlay_list2.append(
-                        {
-                            'path': result_comma_path,
-                            'position': (
-                                position_x,
-                                self._scale(300 + 38, 'y')
-                            ),
-                            'size': (int(result_comma_width * result_total_time), int(result_comma_height * result_total_time)),
-                            'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                        }
-                    )
-                    position_x -= self._scale(65, 'x')
-                else:
-                    position_x -= self._scale(90, 'x')
-                overlay_list2.append(
-                    {
-                        'path': result_num_path,
-                        'position': (
-                            position_x,
-                            self._scale(300, 'y')
-                        ),
-                        'size': (int(result_num_width[digit] * result_total_time), int(result_num_height * result_total_time)),
-                        'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                    }
-                )
-
-            tk_new_overlay2 = self.overlay_image(
-                base_image_path=None,
-                img_overlay_list=overlay_list2,
-                text_overlay_list=[
-                    {
-                        'text': data['team2'], # 队名
-                        'position': (
-                            self._scale(200, 'x'),
-                            self._scale(45, 'y')
-                        ),
-                        'font_size': team_font_size,
-                        'font_path': team_font_path,
-                        'anchor': 'lm',
-                        'color': (255, 255, 255)
-                    },
-                    {
-                        'text': data['player2'], # 选手名
-                        'position': (
-                            new_width // 2,
-                            self._scale(133, 'y')
-                        ),
-                        'font_size': title_font_size,
-                        'font_path': title_font_path,
-                        'anchor': 'mm'
-                    }
-                ],
-                target_size=(new_width, new_height),
-                base_color=(254, 254, 228, 255)  # 淡黄色
-            )
-            if tk_new_overlay2:
+            # Track 2 曲绘
+            tk_jacket2 = self._load_image(jacket2_path, jacket_width, jacket_height)
+            if tk_jacket2:
                 self.canvas.create_image(
-                    canvas_width // 2 + self._scale(460, 'x'),
-                    canvas_height // 2 + self._scale(100 - 10, 'y'),  # 位置
-                    image=tk_new_overlay2,
+                    canvas_width // 2,
+                    self._scale(511, 'y'),
+                    image=tk_jacket2,
                     anchor=tk.CENTER
                 )
-                self.image_references.append(tk_new_overlay2)
+                self.image_references.append(tk_jacket2)
 
-            # 各个单曲成绩
-            for Index in range(4):
-                if Index == 0:
-                    score = track1_score1
-                elif Index == 1:
-                    score = track2_score1
-                elif Index == 2:
-                    score = track1_score2
-                elif Index == 3:
-                    score = track2_score2
-                if Index < 2:
-                    position_in_canvas = -460
-                elif Index >= 2:
-                    position_in_canvas = 460
-                if Index % 2 == 0:
-                    music_name = music1_name
-                    const = music1_const
-                    jacket_path = jacket1_path
-                elif Index % 2 == 1:
-                    music_name = music2_name
-                    const = music2_const
-                    jacket_path = jacket2_path
-
-                overlay_list = [
-                    {
-                        'path': track_path, # Track
-                        'position': (
-                            self._scale(61, 'x'),
-                            int(result_frame_height * result_frame_time) // 2
-                        ),
-                        'size': (track_width[Index % 2], track_height),
-                        'crop': (track_left[Index % 2], track_top, track_right[Index % 2], track_bottom)
-                    },
-                    {
-                        'path': jacket_path, # 曲绘
-                        'position': (
-                            self._scale(174, 'x'),
-                            int(result_frame_height * result_frame_time) // 2
-                        ),
-                        'size': (jacket_width, jacket_height),
-                    },
-                    {
-                        'path': level_frame_path, # 等级框
-                        'position': (
-                            self._scale(273, 'x'),
-                            self._scale(78, 'y'),
-                        ),
-                        'size': (level_frame_width, level_frame_height),
-                        'crop': (level_frame_left, level_frame_top, level_frame_right, level_frame_bottom)
-                    }
-                ]
-
-                # 等级
-                if const < 10:
-                    pass # 应该不会打小于10级的歌吧，我是懒狗不做了
-                elif const <100:
-                    number1 = int(const) // 10
-                    number2 = int(const) % 10
-                    decimal = const - int(const)
-                    crop_region = (level_number_left[number1], level_number_top, level_number_right[number1], level_number_bottom)
-                    level_number_width = self._scale(level_number_right[number1] - level_number_left[number1], 'x')
-                    overlay_list.append(
-                        {
-                            'path': level_number_path,
-                            'position': (
-                                self._scale(273 - 18, 'x'),
-                                self._scale(88, 'y'),
-                            ),
-                            'size': (int(level_number_width*level_number_time), int(level_number_height*level_number_time)),
-                            'alpha': 1.0,
-                            'crop': crop_region
-                        }
-                    )
-                    crop_region = (level_number_left[number2], level_number_top, level_number_right[number2], level_number_bottom)
-                    level_number_width = self._scale(level_number_right[number2] - level_number_left[number2], 'x')
-                    overlay_list.append(
-                        {
-                            'path': level_number_path,
-                            'position': (
-                                self._scale(273 + 12, 'x'),
-                                self._scale(88, 'y'),
-                            ),
-                            'size': (int(level_number_width*level_number_time), int(level_number_height*level_number_time)),
-                            'alpha': 1.0,
-                            'crop': crop_region
-                        }
-                    )
-                    if decimal >= 0.5:
-                        crop_region = (level_plus_left, level_plus_top, level_plus_right, level_plus_bottom)
-                        overlay_list.append(
-                            {
-                                'path': level_number_path,
-                                'position': (
-                                    self._scale(273 + 30, 'x'),
-                                    self._scale(78 - 10, 'y'),
-                                ),
-                                'size': (int(level_plus_width*level_number_time), int(level_plus_height*level_number_time)),
-                                'alpha': 1.0,
-                                'crop': crop_region
-                            }
-                        )
-                else:
-                    pass
-
-                # 成绩
-                position_x = int(result_frame_width * result_frame_time) + self._scale(10, 'x')
-                for index in range(len(str(score))):
-                    digit = int(str(score)[-index-1])
-                    if index % 3 == 0 and index != 0:
-                        position_x -= self._scale(75 * 0.65, 'x')
-                        overlay_list.append(
-                            {
-                                'path': result_comma_path,
-                                'position': (
-                                    position_x,
-                                    result_frame_height//2 + self._scale(19 + 37, 'y')
-                                ),
-                                'size': (int(result_comma_width * result_single_time), int(result_comma_height * result_single_time)),
-                                'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                            }
-                        )
-                        position_x -= self._scale(65 * 0.65, 'x')
-                    else:
-                        position_x -= self._scale(90 * 0.65, 'x')
-                    overlay_list.append(
-                        {
-                            'path': result_num_path,
-                            'position': (
-                                position_x,
-                                int(result_frame_height * result_frame_time) // 2 + self._scale(19, 'y')
-                            ),
-                            'size': (int(result_num_width[digit] * result_single_time), int(result_num_height * result_single_time)),
-                            'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                        }
-                    )
-                tk_left_picture = self.overlay_image(
-                    base_image_path=result_frame_path,
-                    img_overlay_list=overlay_list,
-                    text_overlay_list=[
-                        {
-                            'text': music_name,
-                            'position': (
-                                self._scale(245, 'x'),
-                                self._scale(20, 'y')
-                            ),
-                            'font_size': title_font_size0,
-                            'color': (255, 255, 255),
-                            'anchor': 'lm'
-                        },
-                    ],
-                    target_size=(int(result_frame_width*result_frame_time), int(result_frame_height*result_frame_time))
+            # Track 3 曲绘
+            tk_jacket3 = self._load_image(jacket3_path, jacket_width, jacket_height)
+            if tk_jacket3:
+                self.canvas.create_image(
+                    canvas_width // 2,
+                    self._scale(724, 'y'),
+                    image=tk_jacket3,
+                    anchor=tk.CENTER
                 )
-                if tk_left_picture:
-                    self.canvas.create_image(
-                        canvas_width // 2 + self._scale(position_in_canvas, 'x'),
-                        canvas_height // 2 + self._scale(150 + 57 + 135 * (Index % 2), 'y'),
-                        image=tk_left_picture,
-                        anchor=tk.CENTER
-                    )
-                    self.image_references.append(tk_left_picture)
+                self.image_references.append(tk_jacket3)
 
-        elif data['music_number'] == '3':
-            #比赛进程
+            # Track 1 1P 分数
+            num1 = int(data['track1_1p_score'])
+            if num1 < 0:
+                num1 = 0
+            if num1 > 1010000:
+                num1 = 1010000
+            text = f"{num1:,}"
+            self.canvas.create_text(
+                canvas_width // 2 - self._scale(245, 'x'),
+                self._scale(298 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
+
+            # Track 1 2P 分数
+            num2 = int(data['track1_2p_score'])
+            if num2 < 0:
+                num2 = 0
+            if num2 > 1010000:
+                num2 = 1010000
+            text = f"{num2:,}"
+            self.canvas.create_text(
+                canvas_width // 2 + self._scale(245, 'x'),
+                self._scale(298 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
+
+            # Track 2 1P 分数
+            num3 = int(data['track2_1p_score'])
+            if num3 < 0:
+                num3 = 0
+            if num3 > 1010000:
+                num3 = 1010000
+            text = f"{num3:,}"
+            self.canvas.create_text(
+                canvas_width // 2 - self._scale(245, 'x'),
+                self._scale(511 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
+
+            # Track 2 2P 分数
+            num4 = int(data['track2_2p_score'])
+            if num4 < 0:
+                num4 = 0
+            if num4 > 1010000:
+                num4 = 1010000
+            text = f"{num4:,}"
+            self.canvas.create_text(
+                canvas_width // 2 + self._scale(245, 'x'),
+                self._scale(511 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
+
+            # Track 3 1P 分数
+            num5 = int(data['track3_1p_score'])
+            if num5 < 0:
+                num5 = 0
+            if num5 > 1010000:
+                num5 = 1010000
+            text = f"{num5:,}"
+            self.canvas.create_text(
+                canvas_width // 2 - self._scale(245, 'x'),
+                self._scale(724 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
+
+            # Track 3 2P 分数
+            num6 = int(data['track3_2p_score'])
+            if num6 < 0:
+                num6 = 0
+            if num6 > 1010000:
+                num6 = 1010000
+            text = f"{num6:,}"
+            self.canvas.create_text(
+                canvas_width // 2 + self._scale(245, 'x'),
+                self._scale(724 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
+
+            if data['match_format'] == '比总分':
+                # 1P 总分
+                total1 = num1 + num3 + num5
+                text = f"{total1:,}"
+                self.canvas.create_text(
+                    canvas_width // 2 - self._scale(215, 'x'),
+                    self._scale(940, 'y'),
+                    text=text,
+                    font=("Arial", medium_number_font_size, "bold"),
+                    fill="black",
+                    anchor=tk.CENTER
+                )
+
+                # 2P 总分
+                total2 = num2 + num4 + num6
+                text = f"{total2:,}"
+                self.canvas.create_text(
+                    canvas_width // 2 + self._scale(215, 'x'),
+                    self._scale(940, 'y'),
+                    text=text,
+                    font=("Arial", medium_number_font_size, "bold"),
+                    fill="black",
+                    anchor=tk.CENTER
+                )
+            else:
+                # 1P 积分
+                total1 = 0
+                if num1 >= num2:
+                    total1 += 1
+                if num3 >= num4:
+                    total1 += 1
+                if num5 >= num6:
+                    total1 += 1
+                text = f"{total1}"
+                self.canvas.create_text(
+                    canvas_width // 2 - self._scale(115, 'x'),
+                    self._scale(940, 'y'),
+                    text=text,
+                    font=("Arial", large_number_font_size, "bold"),
+                    fill="black",
+                    anchor=tk.CENTER
+                )
+
+                # 2P 积分
+                total2 = 0
+                if num1 <= num2:
+                    total2 += 1
+                if num3 <= num4:
+                    total2 += 1
+                if num5 <= num6:
+                    total2 += 1
+                text = f"{total2}"
+                self.canvas.create_text(
+                    canvas_width // 2 + self._scale(115, 'x'),
+                    self._scale(940, 'y'),
+                    text=text,
+                    font=("Arial", large_number_font_size, "bold"),
+                    fill="black",
+                    anchor=tk.CENTER
+                )
+        else: # 2首曲子就打完了
+            # 比赛结果标
             tk_new_overlay0 = self.overlay_image(
                 base_image_path=kop_frame_path,
                 img_overlay_list=[],
                 text_overlay_list=[
                     {
-                        'text': process_text,
+                        'text': "比赛结果",
                         'position': (
                             kop_frame_width // 2,
                             kop_frame_height // 2
@@ -2313,862 +2029,129 @@ class DisplayWindow:
             if tk_new_overlay0:
                 self.canvas.create_image(
                     canvas_width // 2,
-                    self._scale(130, 'y'),  # 位置
+                    self._scale(120, 'y'),  # 位置
                     image=tk_new_overlay0,
                     anchor=tk.CENTER
                 )
                 self.image_references.append(tk_new_overlay0)
 
-            # 大框大小
-            new_width = self._scale(890, 'x')  # 指定大小
-            new_height = self._scale(800, 'y')
-            gray_overlay = Image.new('RGBA', (new_width - self._scale(20, 'x'), new_height // 2 + self._scale(12, 'y')), (30, 44, 60, 255))  # 靛青色长方形
-            
-            # 分数
-            try:
-                track1_score1 = max(0, min(1010000, int(data['track1_1p_score'])))
-            except (ValueError, TypeError):
-                track1_score1 = 0
-            try:
-                track2_score1 = max(0, min(1010000, int(data['track2_1p_score'])))
-            except (ValueError, TypeError):
-                track2_score1 = 0
-            try:
-                track3_score1 = max(0, min(1010000, int(data['track3_1p_score'])))
-            except (ValueError, TypeError):
-                track3_score1 = 0
-            total_score1 = track1_score1 + track2_score1 + track3_score1
-
-            try:
-                track1_score2 = max(0, min(1010000, int(data['track1_2p_score'])))
-            except (ValueError, TypeError):
-                track1_score2 = 0
-            try:
-                track2_score2 = max(0, min(1010000, int(data['track2_2p_score'])))
-            except (ValueError, TypeError):
-                track2_score2 = 0
-            try:
-                track3_score2 = max(0, min(1010000, int(data['track3_2p_score'])))
-            except (ValueError, TypeError):
-                track3_score2 = 0
-            total_score2 = track1_score2 + track2_score2 + track3_score2
-
-            # 左侧框
-            if total_score1 >= total_score2:
-                rank_path = rank1_path
-            else:
-                rank_path = rank2_path
-            overlay_list1 = [
-                {'image': gray_overlay, 'position': (new_width//2, new_height//2 + self._scale(185, 'y')), 'anchor': 'center'},
-                {
-                    'path': team_frame_path, # 队伍框
-                    'size': (team_frame_width, team_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(28, 'y')
-                    )
-                },
-                {
-                    'path': title_frame_path, # 昵称框
-                    'size': (title_frame_width, title_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(136, 'y')
-                    )
-                },
-                {
-                    'path': total_score_path, # 总成绩图标
-                    'size': (total_score_width, total_score_height),
-                    'position': (
-                        self._scale(215, 'x'),
-                        self._scale(207, 'y')
-                    ),
-                    'crop': (total_score_left, total_score_top, total_score_right, total_score_bottom)
-                },
-                {
-                    'path': rank_path, # 排名
-                    'size': (rank_width, rank_height),
-                    'position': (
-                        self._scale(900, 'x'),
-                        self._scale(173, 'y')
-                    )
-                }
-            ]
-            position_x = new_width - self._scale(40, 'x')
-            for index in range(len(str(total_score1))):
-                digit = int(str(total_score1)[-index-1])
-                if index % 3 == 0 and index != 0:
-                    position_x -= self._scale(75, 'x')
-                    overlay_list1.append(
-                        {
-                            'path': result_comma_path,
-                            'position': (
-                                position_x,
-                                new_height//2 - self._scale(100 - 38, 'y')
-                            ),
-                            'size': (int(result_comma_width * result_total_time), int(result_comma_height * result_total_time)),
-                            'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                        }
-                    )
-                    position_x -= self._scale(65, 'x')
-                else:
-                    position_x -= self._scale(90, 'x')
-                overlay_list1.append(
-                    {
-                        'path': result_num_path,
-                        'position': (
-                            position_x,
-                            new_height//2 - self._scale(100, 'y')
-                        ),
-                        'size': (int(result_num_width[digit] * result_total_time), int(result_num_height * result_total_time)),
-                        'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                    }
-                )
-            tk_new_overlay1 = self.overlay_image(
-                base_image_path=None,
-                img_overlay_list=overlay_list1,
-                text_overlay_list=[
-                    {
-                        'text': data['team1'], # 队名
-                        'position': (
-                            self._scale(200, 'x'),
-                            self._scale(45, 'y')
-                        ),
-                        'font_size': team_font_size,
-                        'font_path': team_font_path,
-                        'anchor': 'lm',
-                        'color': (255, 255, 255)
-                    },
-                    {
-                        'text': data['player1'], # 选手名
-                        'position': (
-                            new_width // 2,
-                            self._scale(133, 'y')
-                        ),
-                        'font_size': title_font_size,
-                        'font_path': title_font_path,
-                        'anchor': 'mm'
-                    }
-                ],
-                target_size=(new_width, new_height),
-                base_color=(254, 254, 228, 255)  # 淡黄色
-            )
-            if tk_new_overlay1:
-                self.canvas.create_image(
-                    canvas_width // 2 - self._scale(460, 'x'),
-                    canvas_height // 2 + self._scale(100, 'y'),  # 位置
-                    image=tk_new_overlay1,
-                    anchor=tk.CENTER
-                )
-                self.image_references.append(tk_new_overlay1)
-
-            # 右侧框
-            if total_score2 >= total_score1:
-                rank_path = rank1_path
-            else:
-                rank_path = rank2_path
-            overlay_list2 = [
-                {'image': gray_overlay, 'position': (new_width//2, new_height//2 + self._scale(185, 'y')), 'anchor': 'center'},
-                {
-                    'path': team_frame_path, # 队伍框
-                    'size': (team_frame_width, team_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(28, 'y')
-                    )
-                },
-                {
-                    'path': title_frame_path, # 昵称框
-                    'size': (title_frame_width, title_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(136, 'y')
-                    )
-                },
-                {
-                    'path': total_score_path, # 总成绩图标
-                    'size': (total_score_width, total_score_height),
-                    'position': (
-                        self._scale(215, 'x'),
-                        self._scale(207, 'y')
-                    ),
-                    'crop': (total_score_left, total_score_top, total_score_right, total_score_bottom)
-                },
-                {
-                    'path': rank_path, # 排名
-                    'size': (rank_width, rank_height),
-                    'position': (
-                        self._scale(900, 'x'),
-                        self._scale(173, 'y')
-                    )
-                }
-            ]
-            position_x = new_width - self._scale(40, 'x')
-            for index in range(len(str(total_score2))):
-                digit = int(str(total_score2)[-index-1])
-                if index % 3 == 0 and index != 0:
-                    position_x -= self._scale(75, 'x')
-                    overlay_list2.append(
-                        {
-                            'path': result_comma_path,
-                            'position': (
-                                position_x,
-                                new_height//2 - self._scale(100 - 38, 'y')
-                            ),
-                            'size': (int(result_comma_width * result_total_time), int(result_comma_height * result_total_time)),
-                            'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                        }
-                    )
-                    position_x -= self._scale(65, 'x')
-                else:
-                    position_x -= self._scale(90, 'x')
-                overlay_list2.append(
-                    {
-                        'path': result_num_path,
-                        'position': (
-                            position_x,
-                            new_height//2 - self._scale(100, 'y')
-                        ),
-                        'size': (int(result_num_width[digit] * result_total_time), int(result_num_height * result_total_time)),
-                        'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                    }
-                )
-
-            tk_new_overlay2 = self.overlay_image(
-                base_image_path=None,
-                img_overlay_list=overlay_list2,
-                text_overlay_list=[
-                    {
-                        'text': data['team2'], # 队名
-                        'position': (
-                            self._scale(200, 'x'),
-                            self._scale(45, 'y')
-                        ),
-                        'font_size': team_font_size,
-                        'font_path': team_font_path,
-                        'anchor': 'lm',
-                        'color': (255, 255, 255)
-                    },
-                    {
-                        'text': data['player2'], # 选手名
-                        'position': (
-                            new_width // 2,
-                            self._scale(133, 'y')
-                        ),
-                        'font_size': title_font_size,
-                        'font_path': title_font_path,
-                        'anchor': 'mm'
-                    }
-                ],
-                target_size=(new_width, new_height),
-                base_color=(254, 254, 228, 255)  # 淡黄色
-            )
-            if tk_new_overlay2:
-                self.canvas.create_image(
-                    canvas_width // 2 + self._scale(460, 'x'),
-                    canvas_height // 2 + self._scale(100, 'y'),  # 位置
-                    image=tk_new_overlay2,
-                    anchor=tk.CENTER
-                )
-                self.image_references.append(tk_new_overlay2)
-
-            # 各个单曲成绩
-            for Index in range(6):
-                if Index == 0:
-                    score = track1_score1
-                elif Index == 1:
-                    score = track2_score1
-                elif Index == 2:
-                    score = track3_score1
-                elif Index == 3:
-                    score = track1_score2
-                elif Index == 4:
-                    score = track2_score2
-                elif Index == 5:
-                    score = track3_score2
-                if Index < 3:
-                    position_in_canvas = -460
-                elif Index >= 3:
-                    position_in_canvas = 460
-                if Index % 3 == 0:
-                    music_name = music1_name
-                    const = music1_const
-                    jacket_path = jacket1_path
-                elif Index % 3 == 1:
-                    music_name = music2_name
-                    const = music2_const
-                    jacket_path = jacket2_path
-                elif Index % 3 == 2:
-                    music_name = music3_name
-                    const = music3_const
-                    jacket_path = jacket3_path
-
-                overlay_list = [
-                    {
-                        'path': track_path, # Track
-                        'position': (
-                            self._scale(61, 'x'),
-                            int(result_frame_height * result_frame_time) // 2
-                        ),
-                        'size': (track_width[Index % 3], track_height),
-                        'crop': (track_left[Index % 3], track_top, track_right[Index % 3], track_bottom)
-                    },
-                    {
-                        'path': jacket_path, # 曲绘
-                        'position': (
-                            self._scale(174, 'x'),
-                            int(result_frame_height * result_frame_time) // 2
-                        ),
-                        'size': (jacket_width, jacket_height),
-                    },
-                    {
-                        'path': level_frame_path, # 等级框
-                        'position': (
-                            self._scale(273, 'x'),
-                            self._scale(78, 'y'),
-                        ),
-                        'size': (level_frame_width, level_frame_height),
-                        'crop': (level_frame_left, level_frame_top, level_frame_right, level_frame_bottom)
-                    }
-                ]
-
-                # 等级
-                if const < 10:
-                    pass # 应该不会打小于10级的歌吧，我是懒狗不做了
-                elif const <100:
-                    number1 = int(const) // 10
-                    number2 = int(const) % 10
-                    decimal = const - int(const)
-                    crop_region = (level_number_left[number1], level_number_top, level_number_right[number1], level_number_bottom)
-                    level_number_width = self._scale(level_number_right[number1] - level_number_left[number1], 'x')
-                    overlay_list.append(
-                        {
-                            'path': level_number_path,
-                            'position': (
-                                self._scale(273 - 18, 'x'),
-                                self._scale(88, 'y'),
-                            ),
-                            'size': (int(level_number_width*level_number_time), int(level_number_height*level_number_time)),
-                            'alpha': 1.0,
-                            'crop': crop_region
-                        }
-                    )
-                    crop_region = (level_number_left[number2], level_number_top, level_number_right[number2], level_number_bottom)
-                    level_number_width = self._scale(level_number_right[number2] - level_number_left[number2], 'x')
-                    overlay_list.append(
-                        {
-                            'path': level_number_path,
-                            'position': (
-                                self._scale(273 + 12, 'x'),
-                                self._scale(88, 'y'),
-                            ),
-                            'size': (int(level_number_width*level_number_time), int(level_number_height*level_number_time)),
-                            'alpha': 1.0,
-                            'crop': crop_region
-                        }
-                    )
-                    if decimal >= 0.5:
-                        crop_region = (level_plus_left, level_plus_top, level_plus_right, level_plus_bottom)
-                        overlay_list.append(
-                            {
-                                'path': level_number_path,
-                                'position': (
-                                    self._scale(273 + 30, 'x'),
-                                    self._scale(78 - 10, 'y'),
-                                ),
-                                'size': (int(level_plus_width*level_number_time), int(level_plus_height*level_number_time)),
-                                'alpha': 1.0,
-                                'crop': crop_region
-                            }
-                        )
-                else:
-                    pass
-
-                # 成绩
-                position_x = int(result_frame_width * result_frame_time) + self._scale(10, 'x')
-                for index in range(len(str(score))):
-                    digit = int(str(score)[-index-1])
-                    if index % 3 == 0 and index != 0:
-                        position_x -= self._scale(75 * 0.65, 'x')
-                        overlay_list.append(
-                            {
-                                'path': result_comma_path,
-                                'position': (
-                                    position_x,
-                                    result_frame_height//2 + self._scale(19 + 37, 'y')
-                                ),
-                                'size': (int(result_comma_width * result_single_time), int(result_comma_height * result_single_time)),
-                                'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                            }
-                        )
-                        position_x -= self._scale(65 * 0.65, 'x')
-                    else:
-                        position_x -= self._scale(90 * 0.65, 'x')
-                    overlay_list.append(
-                        {
-                            'path': result_num_path,
-                            'position': (
-                                position_x,
-                                int(result_frame_height * result_frame_time) // 2 + self._scale(19, 'y')
-                            ),
-                            'size': (int(result_num_width[digit] * result_single_time), int(result_num_height * result_single_time)),
-                            'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                        }
-                    )
-                tk_left_picture = self.overlay_image(
-                    base_image_path=result_frame_path,
-                    img_overlay_list=overlay_list,
-                    text_overlay_list=[
-                        {
-                            'text': music_name,
-                            'position': (
-                                self._scale(245, 'x'),
-                                self._scale(20, 'y')
-                            ),
-                            'font_size': title_font_size0,
-                            'color': (255, 255, 255),
-                            'anchor': 'lm'
-                        },
-                    ],
-                    target_size=(int(result_frame_width*result_frame_time), int(result_frame_height*result_frame_time))
-                )
-                if tk_left_picture:
-                    self.canvas.create_image(
-                        canvas_width // 2 + self._scale(position_in_canvas, 'x'),
-                        canvas_height // 2 + self._scale(150 + 135 * (Index % 3), 'y'),
-                        image=tk_left_picture,
-                        anchor=tk.CENTER
-                    )
-                    self.image_references.append(tk_left_picture)
-        elif data['music_number'] == '4':
-            #比赛进程
-            tk_new_overlay0 = self.overlay_image(
-                base_image_path=kop_frame_path,
-                img_overlay_list=[],
-                text_overlay_list=[
-                    {
-                        'text': process_text,
-                        'position': (
-                            kop_frame_width // 2,
-                            kop_frame_height // 2
-                        ),
-                        'font_size': kop_font_size,
-                        'font_path': kop_font_path,
-                        'anchor': 'mm',
-                        'color': (255, 255, 255)
-                    }
-                ],
-                target_size=(kop_frame_width, kop_frame_height)
-            )
-            if tk_new_overlay0:
+            # Track 1 曲绘
+            tk_jacket1 = self._load_image(jacket1_path, jacket_width, jacket_height)
+            if tk_jacket1:
                 self.canvas.create_image(
                     canvas_width // 2,
-                    self._scale(95, 'y'),  # 位置
-                    image=tk_new_overlay0,
+                    self._scale(347, 'y'),
+                    image=tk_jacket1,
                     anchor=tk.CENTER
                 )
-                self.image_references.append(tk_new_overlay0)
+                self.image_references.append(tk_jacket1)
 
-            # 大框大小
-            new_width = self._scale(890, 'x')  # 指定大小
-            new_height = self._scale(860, 'y')
-            gray_overlay = Image.new('RGBA', (new_width - self._scale(20, 'x'), self._scale(542, 'y')), (30, 44, 60, 255))  # 靛青色长方形
-            
-            # 分数
-            try:
-                track1_score1 = max(0, min(1010000, int(data['track1_1p_score'])))
-            except (ValueError, TypeError):
-                track1_score1 = 0
-            try:
-                track2_score1 = max(0, min(1010000, int(data['track2_1p_score'])))
-            except (ValueError, TypeError):
-                track2_score1 = 0
-            try:
-                track3_score1 = max(0, min(1010000, int(data['track3_1p_score'])))
-            except (ValueError, TypeError):
-                track3_score1 = 0
-            try:
-                track4_score1 = max(0, min(1010000, int(data['track4_1p_score'])))
-            except (ValueError, TypeError):
-                track4_score1 = 0
-            total_score1 = track1_score1 + track2_score1 + track3_score1 + track4_score1
-
-            try:
-                track1_score2 = max(0, min(1010000, int(data['track1_2p_score'])))
-            except (ValueError, TypeError):
-                track1_score2 = 0
-            try:
-                track2_score2 = max(0, min(1010000, int(data['track2_2p_score'])))
-            except (ValueError, TypeError):
-                track2_score2 = 0
-            try:
-                track3_score2 = max(0, min(1010000, int(data['track3_2p_score'])))
-            except (ValueError, TypeError):
-                track3_score2 = 0
-            try:
-                track4_score2 = max(0, min(1010000, int(data['track4_2p_score'])))
-            except (ValueError, TypeError):
-                track4_score2 = 0
-            total_score2 = track1_score2 + track2_score2 + track3_score2 + track4_score2
-
-            # 左侧框
-            if total_score1 >= total_score2:
-                rank_path = rank1_path
-            else:
-                rank_path = rank2_path
-            overlay_list1 = [
-                {'image': gray_overlay, 'position': (new_width//2, new_height//2 + self._scale(150, 'y')), 'anchor': 'center'},
-                {
-                    'path': team_frame_path, # 队伍框
-                    'size': (team_frame_width, team_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(28, 'y')
-                    )
-                },
-                {
-                    'path': total_score_path, # 总成绩图标
-                    'size': (total_score_width, total_score_height),
-                    'position': (
-                        self._scale(215, 'x'),
-                        self._scale(207 - 70, 'y')
-                    ),
-                    'crop': (total_score_left, total_score_top, total_score_right, total_score_bottom)
-                },
-                {
-                    'path': rank_path, # 排名
-                    'size': (rank_width, rank_height),
-                    'position': (
-                        self._scale(900, 'x'),
-                        self._scale(173 - 70, 'y')
-                    )
-                }
-            ]
-            position_x = new_width - self._scale(40, 'x')
-            for index in range(len(str(total_score1))):
-                digit = int(str(total_score1)[-index-1])
-                if index % 3 == 0 and index != 0:
-                    position_x -= self._scale(75, 'x')
-                    overlay_list1.append(
-                        {
-                            'path': result_comma_path,
-                            'position': (
-                                position_x,
-                                new_height//2 - self._scale(100 - 38 + 96, 'y')
-                            ),
-                            'size': (int(result_comma_width * result_total_time), int(result_comma_height * result_total_time)),
-                            'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                        }
-                    )
-                    position_x -= self._scale(65, 'x')
-                else:
-                    position_x -= self._scale(90, 'x')
-                overlay_list1.append(
-                    {
-                        'path': result_num_path,
-                        'position': (
-                            position_x,
-                            new_height//2 - self._scale(100 + 96, 'y')
-                        ),
-                        'size': (int(result_num_width[digit] * result_total_time), int(result_num_height * result_total_time)),
-                        'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                    }
-                )
-            tk_new_overlay1 = self.overlay_image(
-                base_image_path=None,
-                img_overlay_list=overlay_list1,
-                text_overlay_list=[
-                    {
-                        'text': data['team1'], # 队名
-                        'position': (
-                            self._scale(200, 'x'),
-                            self._scale(45, 'y')
-                        ),
-                        'font_size': team_font_size,
-                        'font_path': team_font_path,
-                        'anchor': 'lm',
-                        'color': (255, 255, 255)
-                    },
-                ],
-                target_size=(new_width, new_height),
-                base_color=(254, 254, 228, 255)  # 淡黄色
-            )
-            if tk_new_overlay1:
+            # Track 2 曲绘
+            tk_jacket2 = self._load_image(jacket2_path, jacket_width, jacket_height)
+            if tk_jacket2:
                 self.canvas.create_image(
-                    canvas_width // 2 - self._scale(460, 'x'),
-                    canvas_height // 2 + self._scale(80, 'y'),  # 位置
-                    image=tk_new_overlay1,
+                    canvas_width // 2,
+                    self._scale(595, 'y'),
+                    image=tk_jacket2,
                     anchor=tk.CENTER
                 )
-                self.image_references.append(tk_new_overlay1)
+                self.image_references.append(tk_jacket2)
 
-            # 右侧框
-            if total_score2 >= total_score1:
-                rank_path = rank1_path
-            else:
-                rank_path = rank2_path
-            overlay_list2 = [
-                {'image': gray_overlay, 'position': (new_width//2, new_height//2 + self._scale(150, 'y')), 'anchor': 'center'},
-                {
-                    'path': team_frame_path, # 队伍框
-                    'size': (team_frame_width, team_frame_height),
-                    'position': (
-                        new_width // 2,
-                        self._scale(28, 'y')
-                    )
-                },
-                {
-                    'path': total_score_path, # 总成绩图标
-                    'size': (total_score_width, total_score_height),
-                    'position': (
-                        self._scale(215, 'x'),
-                        self._scale(207 - 70, 'y')
-                    ),
-                    'crop': (total_score_left, total_score_top, total_score_right, total_score_bottom)
-                },
-                {
-                    'path': rank_path, # 排名
-                    'size': (rank_width, rank_height),
-                    'position': (
-                        self._scale(900, 'x'),
-                        self._scale(173 - 70, 'y')
-                    )
-                }
-            ]
-            position_x = new_width - self._scale(40, 'x')
-            for index in range(len(str(total_score2))):
-                digit = int(str(total_score2)[-index-1])
-                if index % 3 == 0 and index != 0:
-                    position_x -= self._scale(75, 'x')
-                    overlay_list2.append(
-                        {
-                            'path': result_comma_path,
-                            'position': (
-                                position_x,
-                                new_height//2 - self._scale(100 - 38 + 96, 'y')
-                            ),
-                            'size': (int(result_comma_width * result_total_time), int(result_comma_height * result_total_time)),
-                            'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                        }
-                    )
-                    position_x -= self._scale(65, 'x')
-                else:
-                    position_x -= self._scale(90, 'x')
-                overlay_list2.append(
-                    {
-                        'path': result_num_path,
-                        'position': (
-                            position_x,
-                            new_height//2 - self._scale(100 + 96, 'y')
-                        ),
-                        'size': (int(result_num_width[digit] * result_total_time), int(result_num_height * result_total_time)),
-                        'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                    }
-                )
-            tk_new_overlay2 = self.overlay_image(
-                base_image_path=None,
-                img_overlay_list=overlay_list2,
-                text_overlay_list=[
-                    {
-                        'text': data['team2'], # 队名
-                        'position': (
-                            self._scale(200, 'x'),
-                            self._scale(45, 'y')
-                        ),
-                        'font_size': team_font_size,
-                        'font_path': team_font_path,
-                        'anchor': 'lm',
-                        'color': (255, 255, 255)
-                    },
-                ],
-                target_size=(new_width, new_height),
-                base_color=(254, 254, 228, 255)  # 淡黄色
+            # Track 1 1P 分数
+            num1 = int(data['track1_1p_score'])
+            if num1 < 0:
+                num1 = 0
+            if num1 > 1010000:
+                num1 = 1010000
+            text = f"{num1:,}"
+            self.canvas.create_text(
+                canvas_width // 2 - self._scale(245, 'x'),
+                self._scale(347 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
             )
-            if tk_new_overlay2:
-                self.canvas.create_image(
-                    canvas_width // 2 + self._scale(460, 'x'),
-                    canvas_height // 2 + self._scale(80, 'y'),  # 位置
-                    image=tk_new_overlay2,
-                    anchor=tk.CENTER
-                )
-                self.image_references.append(tk_new_overlay2)
 
-            # 各个单曲成绩
-            for Index in range(8):
-                if Index == 0:
-                    score = track1_score1
-                elif Index == 1:
-                    score = track2_score1
-                elif Index == 2:
-                    score = track3_score1
-                elif Index == 3:
-                    score = track4_score1
-                elif Index == 4:
-                    score = track1_score2
-                elif Index == 5:
-                    score = track2_score2
-                elif Index == 6:
-                    score = track3_score2
-                elif Index == 7:
-                    score = track4_score2
-                if Index < 4:
-                    position_in_canvas = -460
-                elif Index >= 4:
-                    position_in_canvas = 460
-                if Index % 4 == 0:
-                    music_name = music1_name
-                    const = music1_const
-                    jacket_path = jacket1_path
-                elif Index % 4 == 1:
-                    music_name = music2_name
-                    const = music2_const
-                    jacket_path = jacket2_path
-                elif Index % 4 == 2:
-                    music_name = music3_name
-                    const = music3_const
-                    jacket_path = jacket3_path
-                elif Index % 4 == 3:
-                    music_name = music4_name
-                    const = music4_const
-                    jacket_path = jacket4_path
+            # Track 1 2P 分数
+            num2 = int(data['track1_2p_score'])
+            if num2 < 0:
+                num2 = 0
+            if num2 > 1010000:
+                num2 = 1010000
+            text = f"{num2:,}"
+            self.canvas.create_text(
+                canvas_width // 2 + self._scale(245, 'x'),
+                self._scale(347 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
 
-                overlay_list = [
-                    {
-                        'path': track_path, # Track
-                        'position': (
-                            self._scale(61, 'x'),
-                            int(result_frame_height * result_frame_time) // 2
-                        ),
-                        'size': (track_width[Index % 4], track_height),
-                        'crop': (track_left[Index % 4], track_top, track_right[Index % 4], track_bottom)
-                    },
-                    {
-                        'path': jacket_path, # 曲绘
-                        'position': (
-                            self._scale(174, 'x'),
-                            int(result_frame_height * result_frame_time) // 2
-                        ),
-                        'size': (jacket_width, jacket_height),
-                    },
-                    {
-                        'path': level_frame_path, # 等级框
-                        'position': (
-                            self._scale(273, 'x'),
-                            self._scale(78, 'y'),
-                        ),
-                        'size': (level_frame_width, level_frame_height),
-                        'crop': (level_frame_left, level_frame_top, level_frame_right, level_frame_bottom)
-                    }
-                ]
+            # Track 2 1P 分数
+            num3 = int(data['track2_1p_score'])
+            if num3 < 0:
+                num3 = 0
+            if num3 > 1010000:
+                num3 = 1010000
+            text = f"{num3:,}"
+            self.canvas.create_text(
+                canvas_width // 2 - self._scale(245, 'x'),
+                self._scale(595 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
 
-                # 等级
-                if const < 10:
-                    pass # 应该不会打小于10级的歌吧，我是懒狗不做了
-                elif const <100:
-                    number1 = int(const) // 10
-                    number2 = int(const) % 10
-                    decimal = const - int(const)
-                    crop_region = (level_number_left[number1], level_number_top, level_number_right[number1], level_number_bottom)
-                    level_number_width = self._scale(level_number_right[number1] - level_number_left[number1], 'x')
-                    overlay_list.append(
-                        {
-                            'path': level_number_path,
-                            'position': (
-                                self._scale(273 - 18, 'x'),
-                                self._scale(88, 'y'),
-                            ),
-                            'size': (int(level_number_width*level_number_time), int(level_number_height*level_number_time)),
-                            'alpha': 1.0,
-                            'crop': crop_region
-                        }
-                    )
-                    crop_region = (level_number_left[number2], level_number_top, level_number_right[number2], level_number_bottom)
-                    level_number_width = self._scale(level_number_right[number2] - level_number_left[number2], 'x')
-                    overlay_list.append(
-                        {
-                            'path': level_number_path,
-                            'position': (
-                                self._scale(273 + 12, 'x'),
-                                self._scale(88, 'y'),
-                            ),
-                            'size': (int(level_number_width*level_number_time), int(level_number_height*level_number_time)),
-                            'alpha': 1.0,
-                            'crop': crop_region
-                        }
-                    )
-                    if decimal >= 0.5:
-                        crop_region = (level_plus_left, level_plus_top, level_plus_right, level_plus_bottom)
-                        overlay_list.append(
-                            {
-                                'path': level_number_path,
-                                'position': (
-                                    self._scale(273 + 30, 'x'),
-                                    self._scale(78 - 10, 'y'),
-                                ),
-                                'size': (int(level_plus_width*level_number_time), int(level_plus_height*level_number_time)),
-                                'alpha': 1.0,
-                                'crop': crop_region
-                            }
-                        )
-                else:
-                    pass
+            # Track 2 2P 分数
+            num4 = int(data['track2_2p_score'])
+            if num4 < 0:
+                num4 = 0
+            if num4 > 1010000:
+                num4 = 1010000
+            text = f"{num4:,}"
+            self.canvas.create_text(
+                canvas_width // 2 + self._scale(245, 'x'),
+                self._scale(595 + 2, 'y'),
+                text=text,
+                font=("Arial", small_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
 
-                # 成绩
-                position_x = int(result_frame_width * result_frame_time) + self._scale(10, 'x')
-                for index in range(len(str(score))):
-                    digit = int(str(score)[-index-1])
-                    if index % 3 == 0 and index != 0:
-                        position_x -= self._scale(75 * 0.65, 'x')
-                        overlay_list.append(
-                            {
-                                'path': result_comma_path,
-                                'position': (
-                                    position_x,
-                                    result_frame_height//2 + self._scale(19 + 37, 'y')
-                                ),
-                                'size': (int(result_comma_width * result_single_time), int(result_comma_height * result_single_time)),
-                                'crop': (result_comma_left, result_comma_top, result_comma_right, result_comma_bottom)
-                            }
-                        )
-                        position_x -= self._scale(65 * 0.65, 'x')
-                    else:
-                        position_x -= self._scale(90 * 0.65, 'x')
-                    overlay_list.append(
-                        {
-                            'path': result_num_path,
-                            'position': (
-                                position_x,
-                                int(result_frame_height * result_frame_time) // 2 + self._scale(19, 'y')
-                            ),
-                            'size': (int(result_num_width[digit] * result_single_time), int(result_num_height * result_single_time)),
-                            'crop': (result_num_left[digit], result_num_top, result_num_right[digit], result_num_bottom)
-                        }
-                    )
-                tk_left_picture = self.overlay_image(
-                    base_image_path=result_frame_path,
-                    img_overlay_list=overlay_list,
-                    text_overlay_list=[
-                        {
-                            'text': music_name,
-                            'position': (
-                                self._scale(245, 'x'),
-                                self._scale(20, 'y')
-                            ),
-                            'font_size': title_font_size0,
-                            'color': (255, 255, 255),
-                            'anchor': 'lm'
-                        },
-                    ],
-                    target_size=(int(result_frame_width*result_frame_time), int(result_frame_height*result_frame_time))
-                )
-                if tk_left_picture:
-                    self.canvas.create_image(
-                        canvas_width // 2 + self._scale(position_in_canvas, 'x'),
-                        canvas_height // 2 + self._scale(30 + 133 * (Index % 4), 'y'),
-                        image=tk_left_picture,
-                        anchor=tk.CENTER
-                    )
-                    self.image_references.append(tk_left_picture)
+            # 1P 积分
+            total1 = 0
+            if num1 >= num2:
+                total1 += 1
+            if num3 >= num4:
+                total1 += 1
+            text = f"{total1}"
+            self.canvas.create_text(
+                canvas_width // 2 - self._scale(115, 'x'),
+                self._scale(855, 'y'),
+                text=text,
+                font=("Arial", large_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
+
+            # 2P 积分
+            total2 = 0
+            if num1 <= num2:
+                total2 += 1
+            if num3 <= num4:
+                total2 += 1
+            text = f"{total2}"
+            self.canvas.create_text(
+                canvas_width // 2 + self._scale(115, 'x'),
+                self._scale(855, 'y'),
+                text=text,
+                font=("Arial", large_number_font_size, "bold"),
+                fill="black",
+                anchor=tk.CENTER
+            )
 
     def _get_adaptive_font_size(self, text, family, max_width, max_height, initial_size, min_size): # 旧版本，大概率停用
         """计算自适应字体大小，确保文本不超过指定宽度和高度"""
@@ -3419,7 +2402,12 @@ class DisplayWindow:
         """显示背景图片"""
         tk_bg = self.preloaded.get(bg_img)
         if tk_bg:
-            self.canvas.create_image(0, 0, image=tk_bg, anchor=tk.NW)
+            self.canvas.create_image(
+                self.canvas.winfo_width() // 2,
+                self.canvas.winfo_height() // 2,
+                image=tk_bg,
+                anchor=tk.CENTER
+            )
             self.image_references.append(tk_bg)
                 
     def _show_error(self, message):

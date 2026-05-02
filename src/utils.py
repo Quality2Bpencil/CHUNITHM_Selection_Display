@@ -33,20 +33,19 @@ class Utils:
         music_list = {}
 
         for index, row in df.iterrows():
+            if row['发行日期'] == None or row['发行日期'] == "" or str(row['发行日期']).lower() == "nan":
+                continue
+            if int(row['发行日期']) >= 20251211:
+                continue
             music_infomation = {
                 'Name': row['曲名'],
                 'Composer': row['曲师'],
-                'Const': row['MASTER:大师'],
-                'Jacket': self.resource_path(f'assets/picture/jackets/CHU_UI_Jacket_{str(row['ID']).zfill(4)}.dds')
+                'Const': row['MASTER'],
+                'Jacket': self.resource_path(f"assets/picture/jackets/CHU_UI_Jacket_{str(row['ID']).zfill(4)}.dds"),
+                'BPM': row['BPM'],
+                'ND': row['MASTER ND']
             }
             music_list[str(row['ID'])] = music_infomation
-
-        df = pd.read_excel(self.resource_path('assets/music_data/MusicData_BPM_ND.xlsx'))
-
-        for index, row in df.iterrows():
-            if str(row['ID']) in music_list:
-                music_list[str(row['ID'])]['BPM'] = row['BPM']
-                music_list[str(row['ID'])]['ND'] = row['MASTER谱师']
 
         return music_list
     

@@ -10,6 +10,9 @@ class Controller:
         # 窗口引用
         self.gui_window = None
         self.display_window = None
+
+        # 选手照片文件夹
+        self.photo_folder = None
         
         # 当前状态
         self.is_playing = False
@@ -21,18 +24,25 @@ class Controller:
     def set_display_window(self, display_window):
         """设置显示窗口引用"""
         self.display_window = display_window
+
+    def set_photo_folder(self, folder_path):
+        """设置选手照片文件夹"""
+        self.photo_folder = folder_path
+
+    def get_photo_folder(self):
+        """获取选手照片文件夹"""
+        return self.photo_folder
         
-    def display_selection(self):
+    def display_selection(self, player=None):
         """显示选曲界面"""
         if self.gui_window:
             data = {
-                'team1': self.gui_window.entry_1p_team.get() or "1P队伍", # 如果team1对应的字符串为空，就改为“1P队伍”
                 'player1': self.gui_window.entry_1p_player.get() or "1P玩家",
                 'music1': self.gui_window.entry_1p_song.get() or "music1",
-                'team2': self.gui_window.entry_2p_team.get() or "2P队伍",
                 'player2': self.gui_window.entry_2p_player.get() or "2P玩家",
                 'music2': self.gui_window.entry_2p_song.get() or "music2",
-                'process': self.gui_window.entry_process1.get() or "先锋战"
+                'player': player or 1,
+                'photo_folder': self.photo_folder
             }
             self._send_command("DISPLAY_SELECTION", data)
         
@@ -52,9 +62,7 @@ class Controller:
         """显示回合结果"""
         data = {
             'music_number': self.gui_window.entry_music_number.get() or '2',
-            'team1': self.gui_window.result_entry_1p_team.get() or "1P队伍",
             'player1': self.gui_window.result_entry_1p_player.get() or "1P玩家",
-            'team2': self.gui_window.result_entry_2p_team.get() or "2P队伍",
             'player2': self.gui_window.result_entry_2p_player.get() or "2P玩家",
             'track1_music': self.gui_window.track1_music.get() or "music1",
             'track1_1p_score': self.gui_window.track1_1p_score.get() or "0",
@@ -65,10 +73,8 @@ class Controller:
             'track3_music': self.gui_window.track3_music.get() or "music3",
             'track3_1p_score': self.gui_window.track3_1p_score.get() or "0",
             'track3_2p_score': self.gui_window.track3_2p_score.get() or "0",
-            'track4_music': self.gui_window.track4_music.get() or "music4",
-            'track4_1p_score': self.gui_window.track4_1p_score.get() or "0",
-            'track4_2p_score': self.gui_window.track4_2p_score.get() or "0",
-            'process': self.gui_window.entry_process2.get() or "先锋战"
+            'match_format': self.gui_window.entry_format.get() or "比总分",
+            'photo_folder': self.photo_folder
         }
         self._send_command("SHOW_ROUND_RESULT", data)
 

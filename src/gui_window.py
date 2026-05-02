@@ -93,13 +93,21 @@ class GUIWindow:
         row2_frame = ttk.Frame(control_frame)
         row2_frame.pack(pady=10)
 
-        self.btn_show_selection = ttk.Button(
+        self.btn_show_1p_selection = ttk.Button(
             row2_frame,
-            text="显示选曲",
-            command=self.display_selection,
+            text="显示1P选曲",
+            command=self.display_1p_selection,
             width=20
         )
-        self.btn_show_selection.pack(side=tk.LEFT, padx=5)
+        self.btn_show_1p_selection.pack(side=tk.LEFT, padx=5)
+
+        self.btn_show_2p_selection = ttk.Button(
+            row2_frame,
+            text="显示2P选曲",
+            command=self.display_2p_selection,
+            width=20
+        )
+        self.btn_show_2p_selection.pack(side=tk.LEFT, padx=5)
 
         self.btn_random_music = ttk.Button(
             row2_frame,
@@ -132,24 +140,10 @@ class GUIWindow:
         # 选曲区域
         input_frame = ttk.LabelFrame(main_frame, text="指定选曲", padding="15")
         input_frame.pack(fill=tk.X, pady=(0, 20))
-
-        #比赛进程
-        process_frame = ttk.Frame(input_frame)
-        process_frame.pack(fill=tk.X, pady=(0, 10))
-        tk.Label(process_frame, text="比赛进程: ").pack(side=tk.LEFT)
-        self.entry_process1 = ttk.Combobox(process_frame,
-                                        values=["先锋战", "中坚战", "副将战", "大将战", "淘汰赛"],
-                                        state="readonly",  # 只读，不能输入
-                                        width=20)
-        self.entry_process1.pack(side=tk.LEFT, padx=(5, 10))
-        self.entry_process1.set("先锋战")
         
         # 1P队伍和队员名
         frame_1p = ttk.Frame(input_frame)
         frame_1p.pack(fill=tk.X, pady=(0, 10))
-        ttk.Label(frame_1p, text="1P队伍名: ").pack(side=tk.LEFT)
-        self.entry_1p_team = ttk.Entry(frame_1p, width=30)
-        self.entry_1p_team.pack(side=tk.LEFT, padx=(0, 10))
         ttk.Label(frame_1p, text="1P队员名: ").pack(side=tk.LEFT)
         self.entry_1p_player = ttk.Entry(frame_1p, width=30)
         self.entry_1p_player.pack(side=tk.LEFT)
@@ -180,9 +174,6 @@ class GUIWindow:
         # 2P队伍和队员名
         frame_2p = ttk.Frame(input_frame)
         frame_2p.pack(fill=tk.X, pady=(0, 10))
-        ttk.Label(frame_2p, text="2P队伍名: ").pack(side=tk.LEFT)
-        self.entry_2p_team = ttk.Entry(frame_2p, width=30)
-        self.entry_2p_team.pack(side=tk.LEFT, padx=(0, 10))
         ttk.Label(frame_2p, text="2P队员名: ").pack(side=tk.LEFT)
         self.entry_2p_player = ttk.Entry(frame_2p, width=30)
         self.entry_2p_player.pack(side=tk.LEFT)
@@ -251,6 +242,21 @@ class GUIWindow:
         )
         self.btn2.pack(side=tk.LEFT, padx=(100,0))
 
+        photo_folder_frame = ttk.Frame(main_frame)
+        photo_folder_frame.pack(fill=tk.X, pady=(0, 20))
+
+        self.btn_photo_folder = ttk.Button(
+            photo_folder_frame,
+            text="选择照片文件夹",
+            command=self.choose_photo_folder,
+            width=20
+        )
+        self.btn_photo_folder.pack(side=tk.LEFT)
+
+        self.photo_folder_var = tk.StringVar(value="当前照片文件夹：未选择")
+        self.photo_folder_label = ttk.Label(photo_folder_frame, textvariable=self.photo_folder_var)
+        self.photo_folder_label.pack(side=tk.LEFT, padx=(10, 0))
+
         #小局结果区域
         result_frame = ttk.LabelFrame(main_frame, text="小局结果显示", padding="15")
         result_frame.pack(fill=tk.X, pady=(0, 20))
@@ -260,25 +266,22 @@ class GUIWindow:
         music_number_frame.pack(fill=tk.X, pady=(0, 10))
         tk.Label(music_number_frame, text="曲数: ").pack(side=tk.LEFT)
         self.entry_music_number = ttk.Combobox(music_number_frame,
-                                        values=["2", "3", "4"],
+                                        values=["2", "3"],
                                         state="readonly",  # 只读，不能输入
                                         width=20)
         self.entry_music_number.pack(side=tk.LEFT, padx=(5, 10))
         self.entry_music_number.set("2")
-        tk.Label(music_number_frame, text="比赛进程: ").pack(side=tk.LEFT)
-        self.entry_process2 = ttk.Combobox(music_number_frame,
-                                        values=["先锋战", "中坚战", "副将战", "大将战", "淘汰赛"],
+        tk.Label(music_number_frame, text="比赛赛制: ").pack(side=tk.LEFT)
+        self.entry_format = ttk.Combobox(music_number_frame,
+                                        values=["比总分", "比积分"],
                                         state="readonly",  # 只读，不能输入
                                         width=20)
-        self.entry_process2.pack(side=tk.LEFT, padx=(5, 10))
-        self.entry_process2.set("先锋战")
+        self.entry_format.pack(side=tk.LEFT, padx=(5, 10))
+        self.entry_format.set("比总分")
 
         # 1P队伍和队员名
         result_frame_1p = ttk.Frame(result_frame)
         result_frame_1p.pack(fill=tk.X, pady=(0, 10))
-        ttk.Label(result_frame_1p, text="1P队伍名: ").pack(side=tk.LEFT)
-        self.result_entry_1p_team = ttk.Entry(result_frame_1p, width=30)
-        self.result_entry_1p_team.pack(side=tk.LEFT, padx=(0, 10))
         ttk.Label(result_frame_1p, text="1P队员名: ").pack(side=tk.LEFT)
         self.result_entry_1p_player = ttk.Entry(result_frame_1p, width=30)
         self.result_entry_1p_player.pack(side=tk.LEFT)
@@ -286,9 +289,6 @@ class GUIWindow:
         # 2P队伍和队员名
         result_frame_2p = ttk.Frame(result_frame)
         result_frame_2p.pack(fill=tk.X, pady=(0, 10))
-        ttk.Label(result_frame_2p, text="2P队伍名: ").pack(side=tk.LEFT)
-        self.result_entry_2p_team = ttk.Entry(result_frame_2p, width=30)
-        self.result_entry_2p_team.pack(side=tk.LEFT, padx=(0, 10))
         ttk.Label(result_frame_2p, text="2P队员名: ").pack(side=tk.LEFT)
         self.result_entry_2p_player = ttk.Entry(result_frame_2p, width=30)
         self.result_entry_2p_player.pack(side=tk.LEFT)
@@ -344,22 +344,6 @@ class GUIWindow:
         self.track3_2p_score = ttk.Entry(track3_frame, width=10)
         self.track3_2p_score.pack(side=tk.LEFT, padx=(0, 10))
 
-        # Track4
-        track4_frame = ttk.Frame(result_frame)
-        track4_frame.pack(fill=tk.X, pady=(0, 10))
-        ttk.Label(track4_frame, text="Track 4: ").pack(side=tk.LEFT)
-        self.track4_music = ttk.Combobox(track4_frame, 
-                                         values=Utils().searchable_music_list,
-                                         state="normal",  # 可输入
-                                         width=33)
-        self.track4_music.pack(side=tk.LEFT, padx=(0, 10))
-        self.track4_music.bind("<KeyRelease>", self.search_music)
-        ttk.Label(track4_frame, text="1P分数: ").pack(side=tk.LEFT)
-        self.track4_1p_score = ttk.Entry(track4_frame, width=10)
-        self.track4_1p_score.pack(side=tk.LEFT, padx=(0, 10))
-        ttk.Label(track4_frame, text="2P分数: ").pack(side=tk.LEFT)
-        self.track4_2p_score = ttk.Entry(track4_frame, width=10)
-        self.track4_2p_score.pack(side=tk.LEFT, padx=(0, 10))
 
     def search_music(self, event):
         """搜索功能"""
@@ -387,9 +371,13 @@ class GUIWindow:
         """清空屏幕"""
         self.controller.clear_screen()
         
-    def display_selection(self):
+    def display_1p_selection(self):
         """显示选曲界面"""
-        self.controller.display_selection()
+        self.controller.display_selection(player=1)
+
+    def display_2p_selection(self):
+        """显示选曲界面"""
+        self.controller.display_selection(player=2)
 
     def random_music(self):
         """随机选曲"""
@@ -400,6 +388,14 @@ class GUIWindow:
 
     def show_team_score(self):
         self.controller.show_team_score()
+
+    def choose_photo_folder(self):
+        """选择选手照片文件夹"""
+        folder_path = filedialog.askdirectory(title="选择选手照片文件夹")
+        if folder_path:
+            self.controller.set_photo_folder(folder_path)
+            self.photo_folder_var.set(f"当前照片文件夹：{folder_path}")
+            messagebox.showinfo("设置成功", f"已选择照片文件夹：\n{folder_path}")
     
     """
     def update_1p_song(self, event=None):
